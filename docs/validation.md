@@ -34,7 +34,11 @@ Utils disparaît du gestionnaire après retrait du paquet et redémarrage.
    d'historique produites.
 7. Renommer des éléments en « ---- » et « -- Caméras -- ». Sélectionner,
    verrouiller, renommer puis faire défiler la liste. Changer de thème.
-   Vérifier le rendu vidéo des sources et le rendu des noms dans Scènes.
+   Vérifier le rendu vidéo des sources. Dans Scènes, placer une scène
+   « ---- » et une scène « -- Caméras -- » entre des scènes ordinaires.
+   Passer en mode grille et vérifier le trait et le titre dans leurs cellules.
+   Redimensionner le dock, déplacer un séparateur et le renommer avec F2.
+   Vérifier que le mode liste affiche les noms complets.
 8. Enregistrer et recharger la collection, vérifier la structure, les
    séparateurs et le chargement du module. Fermer OBS et vérifier le journal
    de fermeture. Répéter avec le paquet de chaque plateforme candidate.

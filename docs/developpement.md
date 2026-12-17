@@ -69,7 +69,7 @@ GitHub CLI existante. Chaque compilation s'exécute sur un runner natif.
   restauration utilise les UUID et garde les éléments existants en vie
   pendant le remplacement des références. Les groupes recréés reprennent
   leurs paramètres enregistrés. L'historique vit dans la session OBS.
-- separators.cpp intercepte la peinture des étiquettes du dock Sources.
+- separators.cpp dessine les séparateurs dans le dock Sources et dans la grille de Scènes.
   Les détails internes Qt utilisés sont le nom sources, le type
   OBSSourceLabel et le slot RefreshItems. Vérifier ces points à chaque mise
   à jour OBS. Le rafraîchissement suit les événements de peinture Qt.
