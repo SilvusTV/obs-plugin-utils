@@ -25,9 +25,12 @@ ligne ou en « -- Caméras -- » pour afficher un titre entre deux lignes. Ces
 rendu continuent de suivre les réglages OBS. Les commandes de visibilité, de
 verrouillage, de sélection et de renommage restent disponibles.
 
-Dans le dock Scènes, passez en mode grille et donnez l'un de ces noms à une
-scène. Placez-la entre les scènes à séparer. Le trait occupe une cellule de
-la grille, et la scène reste sélectionnable et déplaçable.
+Dans le dock Scènes, donnez l'un de ces noms à une scène et placez-la entre
+les scènes à séparer. En mode liste, le trait s'étend sur la ligne de la
+scène. En mode grille, le séparateur prend toute la largeur du dock et les
+scènes suivantes reprennent sur une nouvelle rangée. Dans les deux modes,
+cliquer sur un séparateur ne change pas la scène active. Utilisez son menu
+contextuel pour le renommer ou le déplacer vers le haut ou vers le bas.
 
 ## Installer, mettre à jour ou retirer
 

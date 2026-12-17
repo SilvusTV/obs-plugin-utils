@@ -36,9 +36,16 @@ Utils disparaît du gestionnaire après retrait du paquet et redémarrage.
    verrouiller, renommer puis faire défiler la liste. Changer de thème.
    Vérifier le rendu vidéo des sources. Dans Scènes, placer une scène
    « ---- » et une scène « -- Caméras -- » entre des scènes ordinaires.
-   Passer en mode grille et vérifier le trait et le titre dans leurs cellules.
-   Redimensionner le dock, déplacer un séparateur et le renommer avec F2.
-   Vérifier que le mode liste affiche les noms complets.
+   Passer en mode grille et vérifier que chaque séparateur occupe toute la
+   largeur, même après une rangée incomplète. Vérifier que les scènes qui
+   suivent reprennent à la première colonne. Redimensionner le dock, faire
+   défiler la grille et déplacer des scènes de part et d'autre d'un séparateur.
+   Vérifier qu'un clic sur un séparateur ne change pas la scène active et que
+   les flèches du clavier le sautent. Déplacer et renommer le séparateur via
+   son menu contextuel.
+   Repasser en mode liste et vérifier que les deux séparateurs s'étendent
+   sur leur ligne. Renommer une scène ordinaire en séparateur, puis lui
+   rendre son nom initial, et vérifier que l'affichage suit chaque changement.
 8. Enregistrer et recharger la collection, vérifier la structure, les
    séparateurs et le chargement du module. Fermer OBS et vérifier le journal
    de fermeture. Répéter avec le paquet de chaque plateforme candidate.

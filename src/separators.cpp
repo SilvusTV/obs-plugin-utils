@@ -1,16 +1,27 @@
 #include "plugin.hpp"
 #include "separator-name.hpp"
 #include <obs-frontend-api.h>
+#include <obs.h>
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QContextMenuEvent>
+#include <QDragMoveEvent>
+#include <QInputDialog>
 #include <QLabel>
-#include <QListView>
+#include <QListWidget>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
+#include <QScrollBar>
+#include <QSignalBlocker>
 #include <QStyledItemDelegate>
+#include <QTimer>
 #include <memory>
 
 namespace {
+constexpr int original_flags_role = Qt::UserRole + 0x1000;
+
 QAbstractItemView *sources_view()
 {
     auto *window = static_cast<QWidget *>(obs_frontend_get_main_window());
@@ -35,7 +46,7 @@ void paint_separator(QPainter &painter, const QRect &area, const QFontMetrics &m
 
 class SceneSeparatorDelegate final : public QStyledItemDelegate {
 public:
-    SceneSeparatorDelegate(QListView *view, QAbstractItemDelegate *original)
+    SceneSeparatorDelegate(QListWidget *view, QAbstractItemDelegate *original)
         : view(view), original(original)
     {
         connect(original, &QAbstractItemDelegate::commitData, this,
@@ -44,13 +55,39 @@ public:
                 &QAbstractItemDelegate::closeEditor);
         connect(original, &QAbstractItemDelegate::sizeHintChanged, this,
                 &QAbstractItemDelegate::sizeHintChanged);
+        const auto queue_layout = [this] {
+            if (!layout_timer.isActive())
+                layout_timer.start();
+        };
+        layout_timer.setSingleShot(true);
+        connect(&layout_timer, &QTimer::timeout, this, &SceneSeparatorDelegate::update_scenes);
+        connect(view->model(), &QAbstractItemModel::dataChanged, this, queue_layout);
+        connect(view->model(), &QAbstractItemModel::rowsInserted, this, queue_layout);
+        connect(view->model(), &QAbstractItemModel::rowsRemoved, this, queue_layout);
+        connect(view->model(), &QAbstractItemModel::modelReset, this, queue_layout);
+        view->installEventFilter(this);
+        view->viewport()->installEventFilter(this);
+        scroll_timer.setInterval(50);
+        connect(&scroll_timer, &QTimer::timeout, this, [this] {
+            if (!this->view) {
+                scroll_timer.stop();
+                return;
+            }
+            const auto point = this->view->viewport()->mapFromGlobal(QCursor::pos());
+            auto *bar = this->view->verticalScrollBar();
+            if (point.y() < this->view->autoScrollMargin())
+                bar->triggerAction(QAbstractSlider::SliderSingleStepSub);
+            else if (point.y() >= this->view->viewport()->height() - this->view->autoScrollMargin())
+                bar->triggerAction(QAbstractSlider::SliderSingleStepAdd);
+        });
+        queue_layout();
     }
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option,
                const QModelIndex &index) const override
     {
         const auto separator = parse_separator(index.data().toString());
-        if (view->viewMode() != QListView::IconMode || !separator.active) {
+        if (!separator.active) {
             original->paint(painter, option, index);
             return;
         }
@@ -60,21 +97,27 @@ public:
         item.text.clear();
         item.icon = {};
         item.features &= ~(QStyleOptionViewItem::HasDisplay | QStyleOptionViewItem::HasDecoration);
-        view->style()->drawControl(QStyle::CE_ItemViewItem, &item, painter, view);
+        const bool full_width = section_grid && view->viewMode() == QListView::IconMode;
+        if (!full_width || item.state.testFlag(QStyle::State_Selected))
+            view->style()->drawControl(QStyle::CE_ItemViewItem, &item, painter, view);
 
         painter->save();
         painter->setClipRect(item.rect, Qt::IntersectClip);
         painter->setFont(item.font);
-        painter->setPen(item.palette.color(item.state.testFlag(QStyle::State_Selected)
-                                               ? QPalette::HighlightedText
-                                               : QPalette::Text));
-        paint_separator(*painter, item.rect.adjusted(4, 0, -4, 0), item.fontMetrics,
+        painter->setPen(item.palette.color(QPalette::Active, QPalette::Text));
+        const int inset = full_width ? 8 : 4;
+        paint_separator(*painter, item.rect.adjusted(inset, 0, -inset, 0), item.fontMetrics,
                         separator.title);
         painter->restore();
     }
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
     {
+        if (section_grid && view->viewMode() == QListView::IconMode) {
+            if (parse_separator(index.data().toString()).active)
+                return {grid_width, cell_size.height() + 10};
+            return cell_size;
+        }
         return original->sizeHint(option, index);
     }
 
@@ -104,15 +147,232 @@ public:
         original->updateEditorGeometry(editor, option, index);
     }
 
-    QPointer<QListView> view;
+    void restore_grid()
+    {
+        if (!section_grid || !view)
+            return;
+        section_grid = false;
+        scroll_timer.stop();
+        view->setUniformItemSizes(true);
+        view->setVerticalScrollBarPolicy(native_scroll_policy);
+        if (view->viewMode() == QListView::IconMode) {
+            QResizeEvent resize(view->size(), view->size());
+            QApplication::sendEvent(view, &resize);
+        }
+    }
+
+    void restore_scene_flags()
+    {
+        for (int row = 0; row < view->count(); ++row) {
+            auto *item = view->item(row);
+            const auto flags = item->data(original_flags_role);
+            if (flags.isValid()) {
+                item->setFlags(Qt::ItemFlags::fromInt(flags.toInt()));
+                item->setData(original_flags_role, {});
+            }
+        }
+    }
+
+    QPointer<QListWidget> view;
     QPointer<QAbstractItemDelegate> original;
 
 private:
-    bool eventFilter(QObject *, QEvent *) override
+    void update_scenes()
     {
-        // OBS's delegate handles editor keys and forwards its signals through this delegate.
+        if (!view)
+            return;
+
+        for (int row = 0; row < view->count(); ++row) {
+            auto *item = view->item(row);
+            const auto flags = item->data(original_flags_role);
+            if (parse_separator(item->text()).active) {
+                if (!flags.isValid()) {
+                    item->setData(original_flags_role, item->flags().toInt());
+                    item->setFlags(item->flags() &
+                                   ~(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled));
+                }
+                if (item == view->currentItem()) {
+                    // Clearing the dock selection must not change the scene OBS is outputting.
+                    const QSignalBlocker block(view);
+                    const auto clearing = view->property("clearing");
+                    view->setProperty("clearing", true);
+                    view->selectionModel()->clear();
+                    view->setProperty("clearing", clearing);
+                }
+            } else if (flags.isValid()) {
+                item->setFlags(Qt::ItemFlags::fromInt(flags.toInt()));
+                item->setData(original_flags_role, {});
+            }
+        }
+        update_grid();
+    }
+
+    void move_scene(int from, int to)
+    {
+        if (from < 0 || !view->model()->moveRow({}, from, {}, to))
+            return;
+        view->doItemsLayout();
+        QMetaObject::invokeMethod(view, "scenesReordered", Qt::QueuedConnection);
+        obs_frontend_save();
+    }
+
+    void separator_menu(const QModelIndex &index, const QPoint &position)
+    {
+        const QPersistentModelIndex scene(index);
+        QMenu menu(view);
+        auto *rename = menu.addAction(obs_frontend_get_locale_string("Rename"));
+        auto *up = menu.addAction(obs_frontend_get_locale_string("Basic.MainMenu.Edit.Order.MoveUp"));
+        auto *down =
+            menu.addAction(obs_frontend_get_locale_string("Basic.MainMenu.Edit.Order.MoveDown"));
+        up->setEnabled(scene.row() > 0);
+        down->setEnabled(scene.row() + 1 < view->count());
+        const auto *action = menu.exec(position);
+        if (!scene.isValid() || !action)
+            return;
+        if (action == up || action == down) {
+            move_scene(scene.row(), scene.row() + (action == up ? -1 : 2));
+            return;
+        }
+
+        const auto old_name = scene.data().toString();
+        bool confirmed = false;
+        const auto title = QString::fromUtf8(obs_frontend_get_locale_string("Rename"));
+        const auto name =
+            QInputDialog::getText(view, title, title, QLineEdit::Normal, old_name, &confirmed)
+                .trimmed();
+        if (!confirmed || name.isEmpty() || name == old_name)
+            return;
+        using Source = std::unique_ptr<obs_source_t, decltype(&obs_source_release)>;
+        const Source existing(obs_get_source_by_name(name.toUtf8().constData()), obs_source_release);
+        if (existing) {
+            QMessageBox::information(
+                view, title, obs_frontend_get_locale_string("NameExists.Text"));
+            return;
+        }
+        const Source source(obs_get_source_by_name(old_name.toUtf8().constData()), obs_source_release);
+        if (source) {
+            obs_source_set_name(source.get(), name.toUtf8().constData());
+            obs_frontend_save();
+        }
+    }
+
+    void update_grid()
+    {
+        if (!view)
+            return;
+        const bool grid = view->viewMode() == QListView::IconMode;
+        int row = 0;
+        while (grid && row < view->count() && !parse_separator(view->item(row)->text()).active)
+            ++row;
+        if (!grid || row == view->count()) {
+            restore_grid();
+            return;
+        }
+
+        if (!section_grid || view->gridSize().isValid())
+            native_scroll_policy = view->verticalScrollBarPolicy();
+        section_grid = true;
+        view->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        view->setUniformItemSizes(false);
+        view->setGridSize({});
+
+        const int max_width = qMax(1, view->property("gridItemWidth").toInt());
+        const int height = qMax(1, view->property("gridItemHeight").toInt());
+        // Qt reserves space for an as-needed scrollbar even while it is hidden.
+        auto *bar = view->verticalScrollBar();
+        int layout_width = view->maximumViewportSize().width();
+        if (!view->style()->pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, bar)) {
+            layout_width -= view->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, bar);
+            if (view->style()->styleHint(QStyle::SH_ScrollView_FrameOnlyAroundContents, nullptr,
+                                         view)) {
+                QStyleOption option;
+                option.initFrom(view);
+                layout_width -=
+                    2 * view->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &option, view);
+            }
+        }
+        grid_width = qMax(1, view->viewport()->width() - 1);
+        const int columns = (grid_width + max_width - 1) / max_width;
+        const int row_width = qMin(grid_width, layout_width - 1);
+        cell_size = {qMax(1, row_width / columns), height};
+        view->doItemsLayout();
+    }
+
+    int drop_row(const QPoint &point) const
+    {
+        const bool rtl = view->layoutDirection() == Qt::RightToLeft;
+        for (int row = 0; row < view->count(); ++row) {
+            const auto *item = view->item(row);
+            const auto rect = view->visualItemRect(item);
+            if (point.y() < rect.top())
+                return row;
+            if (point.y() > rect.bottom())
+                continue;
+            if (parse_separator(item->text()).active)
+                return row + (point.y() > rect.center().y());
+            if (rtl ? point.x() > rect.center().x() : point.x() < rect.center().x())
+                return row;
+        }
+        return view->count();
+    }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (!view)
+            return false;
+        const auto type = event->type();
+        if (object == view || object == view->viewport()) {
+            if (type == QEvent::Resize || type == QEvent::StyleChange || type == QEvent::Show ||
+                (type == QEvent::LayoutRequest && section_grid && view->gridSize().isValid()))
+                layout_timer.start();
+        }
+        if (object == view->viewport() && type == QEvent::ContextMenu) {
+            auto *context = static_cast<QContextMenuEvent *>(event);
+            const auto index = view->indexAt(context->pos());
+            if (parse_separator(index.data().toString()).active) {
+                separator_menu(index, context->globalPos());
+                return true;
+            }
+        }
+        if (object != view->viewport() || !section_grid ||
+            view->viewMode() != QListView::IconMode)
+            return false;
+
+        // OBS's grid drag handlers compute row numbers from a uniform grid.
+        if (type == QEvent::DragMove) {
+            auto *drag = static_cast<QDragMoveEvent *>(event);
+            if (drag->source() != view)
+                return false;
+            drag->accept();
+            if (view->hasAutoScroll() && !scroll_timer.isActive())
+                scroll_timer.start();
+            return true;
+        }
+        if (type == QEvent::DragLeave) {
+            scroll_timer.stop();
+            return true;
+        }
+        if (type == QEvent::Drop) {
+            auto *drop = static_cast<QDropEvent *>(event);
+            if (drop->source() != view)
+                return false;
+            scroll_timer.stop();
+            const int from = view->currentRow();
+            const int to = drop_row(drop->position().toPoint());
+            move_scene(from, to);
+            // The model already moved the row. Prevent the drag source from removing it.
+            drop->ignore();
+            return true;
+        }
         return false;
     }
+
+    QTimer layout_timer;
+    QTimer scroll_timer;
+    QSize cell_size;
+    int grid_width = 0;
+    bool section_grid = false;
+    Qt::ScrollBarPolicy native_scroll_policy = Qt::ScrollBarAsNeeded;
 };
 
 class SeparatorFilter final : public QObject {
@@ -155,7 +415,7 @@ void start_separators()
     filter = std::make_unique<SeparatorFilter>();
     qApp->installEventFilter(filter.get());
     auto *window = static_cast<QWidget *>(obs_frontend_get_main_window());
-    auto *scenes = window ? window->findChild<QListView *>(QStringLiteral("scenes")) : nullptr;
+    auto *scenes = window ? window->findChild<QListWidget *>(QStringLiteral("scenes")) : nullptr;
     if (scenes && scenes->itemDelegate()) {
         scene_delegate = std::make_unique<SceneSeparatorDelegate>(scenes, scenes->itemDelegate());
         scenes->setItemDelegate(scene_delegate.get());
@@ -165,8 +425,11 @@ void start_separators()
 void stop_separators()
 {
     if (scene_delegate && scene_delegate->view &&
-        scene_delegate->view->itemDelegate() == scene_delegate.get())
+        scene_delegate->view->itemDelegate() == scene_delegate.get()) {
         scene_delegate->view->setItemDelegate(scene_delegate->original);
+        scene_delegate->restore_scene_flags();
+        scene_delegate->restore_grid();
+    }
     scene_delegate.reset();
 
     if (qApp)

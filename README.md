@@ -10,9 +10,9 @@ OBS Utils is a plugin for OBS Studio 33 that helps you organize the **Sources** 
 | --- | --- |
 | Group sources | Select at least two top-level sources and press **Ctrl+G**. |
 | Ungroup sources | Select one or more top-level groups and press **Ctrl+Shift+G**. |
-| Add a divider | Rename a source, group, or scene to `----` for a plain line or `-- Cameras --` for a titled divider. Scene dividers appear in grid mode. |
+| Add a divider | Rename a source, group, or scene to `----` for a plain line or `-- Cameras --` for a titled divider. Scene dividers appear in list and grid modes. |
 
-Grouping and ungrouping use OBS's **Undo** and **Redo** commands. In Studio Mode, they act on the preview scene. Dividers are visual markers in the Sources dock and the Scenes grid. A scene divider occupies one grid cell. Video output and controls keep working as usual.
+Grouping and ungrouping use OBS's **Undo** and **Redo** commands. In Studio Mode, they act on the preview scene. Dividers are visual markers in the Sources and Scenes docks. A scene divider spans the width of the dock and starts a new row of scenes in grid mode. Video output and controls keep working as usual.
 
 Change the default shortcuts under **Settings → Hotkeys** by searching for **OBS Utils**. On macOS, the defaults use the physical **Control** key.
 
