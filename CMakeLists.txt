@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(obs-plugin-utils VERSION 1.1.0 DESCRIPTION "OBS Utils" LANGUAGES CXX)
+project(obs-plugin-utils VERSION 1.1.1 DESCRIPTION "OBS Utils" LANGUAGES CXX)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/VERSION" CONTENT "${PROJECT_VERSION}\n")
 
 find_package(libobs 32.2.1 EXACT CONFIG REQUIRED)
@@ -46,8 +46,7 @@ endif()
 if(NOT APPLE)
     install(FILES ${locale_files} DESTINATION "obs-plugin-utils/data/locale")
 endif()
-install(FILES LICENSE README.md CHANGELOG.md "${CMAKE_CURRENT_BINARY_DIR}/VERSION" DESTINATION .)
-install(DIRECTORY docs DESTINATION .)
+install(FILES LICENSE docs/install.txt DESTINATION .)
 
 include(CTest)
 if(BUILD_TESTING)

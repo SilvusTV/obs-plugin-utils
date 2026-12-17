@@ -83,7 +83,7 @@ La version suit [SemVer](https://semver.org/lang/fr/). Utilisez 1.0.1 pour
 une correction compatible, 1.1.0 pour une fonctionnalité compatible et
 2.0.0 pour une rupture de compatibilité. Modifiez la version dans
 CMakeLists.txt et ajoutez une entrée dans CHANGELOG.md. CMake génère le
-fichier VERSION inclus dans le paquet. Le script de build s'en sert pour
+fichier VERSION dans le dossier de build. Le script s'en sert pour
 nommer les archives et les artefacts CI.
 
 Après validation, créez un commit de version puis un tag Git annoté qui

@@ -1,0 +1,20 @@
+OBS Utils — Installation / Install (OBS Studio 33)
+
+Fermez OBS et extrayez le ZIP. Copiez le dossier obs-plugin-utils
+(Windows/Linux) ou le bundle obs-plugin-utils.plugin (macOS)
+dans le dossier indiqué ci-dessous. Créez-le si nécessaire.
+
+Close OBS and extract the ZIP. Copy the obs-plugin-utils folder
+(Windows/Linux) or the obs-plugin-utils.plugin bundle (macOS)
+to the directory below. Create the directory if needed.
+
+Windows x64: %ProgramData%\obs-studio\plugins
+Windows x64 portable: plugins (à la racine d'OBS / in the OBS root folder)
+macOS Apple Silicon: ~/Library/Application Support/obs-studio/plugins
+Linux x86_64: $XDG_DATA_HOME/obs-studio/plugins (~/.local/share/obs-studio/plugins by default)
+
+Pour mettre à jour, fermez OBS et remplacez l'ancien dossier ou bundle.
+Relancez OBS et vérifiez le chargement dans le gestionnaire de plugins.
+
+To update, close OBS and replace the old folder or bundle.
+Restart OBS and check that it loaded in the plugin manager.

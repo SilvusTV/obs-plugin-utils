@@ -94,11 +94,11 @@ $module = switch ($platform) {
 }
 $locale = if ($IsMacOS) { 'obs-plugin-utils.plugin/Contents/Resources/locale' }
           else { 'obs-plugin-utils/data/locale' }
-foreach ($entry in @($module, "$locale/en-US.ini", "$locale/fr-FR.ini", 'README.md', 'LICENSE')) {
+foreach ($entry in @($module, "$locale/en-US.ini", "$locale/fr-FR.ini", 'install.txt', 'LICENSE')) {
     if (!(Test-Path -LiteralPath "$stage/$entry" -PathType Leaf)) { throw "Fichier absent : $entry." }
 }
 
-$version = (Get-Content "$stage/VERSION" -Raw).Trim()
+$version = (Get-Content "$work/plugin/VERSION" -Raw).Trim()
 if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
     throw "Version de paquet invalide ($version)."
 }

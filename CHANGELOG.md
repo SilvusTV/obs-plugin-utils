@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.1.1
+
+- ZIP simplifiés avec le plugin, une notice d'installation et la licence.
+
 ## 1.1.0
 
 - Séparateurs « ---- » et « -- Caméras -- » dans les modes liste et grille du dock Scènes.
