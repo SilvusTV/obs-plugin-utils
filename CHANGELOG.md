@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.0.1
+
+- Production de ZIP Windows x64, macOS Apple Silicon et Linux x86_64.
+- Création d'un brouillon GitHub avec les empreintes SHA-256 lors de l'envoi d'un tag.
+
 ## 1.0.0
 
 - Première version de la réécriture.
