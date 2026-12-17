@@ -1,0 +1,42 @@
+# Validation dans OBS
+
+Utiliser une collection de test et noter la version OBS, son architecture,
+le système, le thème et le paquet testé. Vérifier que le journal mentionne
+le chargement du module. À partir d'une installation sans copie d'OBS Utils,
+extraire le paquet dans l'emplacement indiqué par le
+[guide d'installation](utilisation.md). Dans le gestionnaire de plugins,
+vérifier qu'OBS Utils est chargé sans indicateur « Legacy » et sans erreur.
+Sous Windows, répéter avec une installation portable et son dossier
+`plugins`. Vérifier les libellés des raccourcis en français et en anglais
+pour confirmer le chargement des traductions. Vérifier également qu'OBS
+Utils disparaît du gestionnaire après retrait du paquet et redémarrage.
+
+1. Créer trois sources A, B et C avec des couleurs, positions et tailles
+   différentes. Grouper deux sources adjacentes, puis recommencer avec deux
+   sources séparées par B. Contrôler l'ordre et les positions dans le
+   rendu, ainsi que la sélection et le nom du nouveau groupe.
+2. Sélectionner une source, puis un groupe avec une autre source.
+   Ctrl+G doit laisser la scène et l'historique tels quels. Tester une
+   sélection de sources à la racine et d'un enfant d'un autre groupe.
+   Seules les sources à la racine entrent dans le groupe.
+3. Dissocier simultanément deux groupes, dont un vide. Inspecter
+   l'ordre des sources libérées, leur sélection et les transformations.
+   Refaire l'essai avec rotation, échelle, recadrage et visibilité.
+4. Annuler puis rétablir les deux opérations plusieurs fois. Vérifier les
+   identifiants de sources par leur réutilisation, les propriétés des
+   éléments, la sélection et l'absence de doublons. Modifier une autre scène
+   entre deux essais et vérifier que l'action vise sa scène d'origine.
+5. En mode Studio, utiliser deux scènes différentes pour Programme et
+   Prévisualisation. Lancer chaque raccourci et vérifier la scène modifiée.
+6. Modifier, effacer puis réattribuer les raccourcis dans les réglages.
+   Changer de collection, redémarrer OBS et vérifier la persistance.
+   Tester un appui long et Ctrl+Maj+G en vérifiant le nombre d'entrées
+   d'historique produites.
+7. Renommer des éléments en « ---- » et « -- Caméras -- ». Sélectionner,
+   verrouiller, renommer puis faire défiler la liste. Changer de thème.
+   Vérifier le rendu vidéo des sources et le rendu des noms dans Scènes.
+8. Enregistrer et recharger la collection, vérifier la structure, les
+   séparateurs et le chargement du module. Fermer OBS et vérifier le journal
+   de fermeture. Répéter avec le paquet de chaque plateforme candidate.
+
+Ces essais sont une procédure manuelle. CTest vérifie les noms de séparateurs, les règles de sélection et l'ordre des cibles indépendamment de l'interface OBS.
