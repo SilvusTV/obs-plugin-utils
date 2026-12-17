@@ -26,7 +26,12 @@ function Expand-Verified([string]$Url, [string]$Destination) {
         throw "SHA-256 incorrect pour $file. Supprimez cette archive avant de réessayer."
     }
     New-Item -ItemType Directory -Force $Destination | Out-Null
-    Run tar @('-xf', $file, '-C', $Destination)
+    Push-Location $Destination
+    try {
+        Run $CMake @('-E', 'tar', 'xf', $file)
+    } finally {
+        Pop-Location
+    }
 }
 
 $work = Join-Path $root "build/$platform"
@@ -109,7 +114,7 @@ if ($IsWindows) {
         Pop-Location
     }
 }
-Run tar @('-tf', "$package/$archive")
+Run $CMake @('-E', 'tar', 'tf', "$package/$archive")
 "$((Get-FileHash -LiteralPath "$package/$archive").Hash.ToLowerInvariant())  $archive" |
     Set-Content "$package/SHA256SUMS.txt"
 

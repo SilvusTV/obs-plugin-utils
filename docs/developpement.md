@@ -2,9 +2,9 @@
 
 ## Build local
 
-Installez PowerShell 7, CMake 3.28 ou supérieur, tar et le compilateur de
+Installez PowerShell 7, CMake 3.28 ou supérieur et le compilateur de
 la plateforme. Utilisez Visual Studio 2022 avec C++ et le SDK Windows,
-Xcode sur Apple Silicon, ou Ubuntu 24.04 x86_64 avec Ninja et les paquets
+Xcode 26.5 avec le SDK macOS 26.5 sur Apple Silicon, ou Ubuntu 24.04 x86_64 avec Ninja et les paquets
 APT du workflow. Sur macOS, exportez OBS_UTILS_BUNDLE_ID avec l'identifiant
 attribué par le propriétaire.
 
