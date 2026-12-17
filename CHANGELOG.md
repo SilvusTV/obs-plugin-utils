@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.0.2
+
+- Correction de la détection du SDK OBS sur macOS.
+
 ## 1.0.1
 
 - Production de ZIP Windows x64, macOS Apple Silicon et Linux x86_64.
