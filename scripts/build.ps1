@@ -39,6 +39,7 @@ New-Item -ItemType Directory -Force $work | Out-Null
 $generator = if ($IsWindows) { @('-G', 'Visual Studio 17 2022', '-A', 'x64') }
              elseif ($IsMacOS) { @('-G', 'Xcode', '-DCMAKE_OSX_ARCHITECTURES=arm64') }
              else { @('-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release') }
+$pluginOptions = @()
 if (!$SdkPrefix) {
     $lock = Get-Content "$PSScriptRoot/dependencies.json" -Raw | ConvertFrom-Json -AsHashtable
     Expand-Verified 'https://github.com/obsproject/obs-studio/archive/refs/tags/32.2.1.zip' "$work/source"
@@ -63,10 +64,13 @@ if (!$SdkPrefix) {
     Run $CMake @('--install', "$work/obs", '--config', 'Release',
         '--component', 'Development', '--prefix', $sdk)
     $SdkPrefix = @($sdk) + $SdkPrefix
+    if ($IsMacOS) {
+        $pluginOptions += "-Dlibobs_DIR=$sdk/Frameworks/libobs.framework/Resources/cmake"
+    }
 }
 
 Run $CMake (@('-S', $root, '-B', "$work/plugin",
-    "-DCMAKE_PREFIX_PATH=$($SdkPrefix -join ';')", "-DOBS_UTILS_BUNDLE_ID=$BundleId") + $generator)
+    "-DCMAKE_PREFIX_PATH=$($SdkPrefix -join ';')", "-DOBS_UTILS_BUNDLE_ID=$BundleId") + $generator + $pluginOptions)
 Run $CMake @('--build', "$work/plugin", '--config', 'Release', '--parallel')
 $ctest = if ([IO.Path]::IsPathRooted($CMake)) {
     Join-Path (Split-Path $CMake) $(if ($IsWindows) { 'ctest.exe' } else { 'ctest' })
