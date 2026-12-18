@@ -11,8 +11,10 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
@@ -234,26 +236,165 @@ private:
             return;
         }
 
-        const auto old_name = scene.data().toString();
+        const auto old_name = scene.data().toString().toUtf8();
+        const OBSSourceAutoRelease source = obs_get_source_by_name(old_name.constData());
+        if (source)
+            rename_scene(source);
+    }
+
+    QString scene_name(const QString &title, const QString &suggestion)
+    {
         bool confirmed = false;
-        const auto title = QString::fromUtf8(obs_frontend_get_locale_string("Rename"));
         const auto name =
-            QInputDialog::getText(view, title, title, QLineEdit::Normal, old_name, &confirmed)
+            QInputDialog::getText(view, title, title, QLineEdit::Normal, suggestion, &confirmed)
                 .trimmed();
-        if (!confirmed || name.isEmpty() || name == old_name)
-            return;
-        using Source = std::unique_ptr<obs_source_t, decltype(&obs_source_release)>;
-        const Source existing(obs_get_source_by_name(name.toUtf8().constData()), obs_source_release);
+        if (!confirmed || name.isEmpty())
+            return {};
+        const OBSSourceAutoRelease existing = obs_get_source_by_name(name.toUtf8().constData());
         if (existing) {
-            QMessageBox::information(
-                view, title, obs_frontend_get_locale_string("NameExists.Text"));
+            if (name != suggestion)
+                QMessageBox::information(view, title, obs_frontend_get_locale_string("NameExists.Text"));
+            return {};
+        }
+        return name;
+    }
+
+    void rename_scene(obs_source_t *source)
+    {
+        const auto title = QString::fromUtf8(obs_frontend_get_locale_string("Rename"));
+        const auto name = scene_name(title, QString::fromUtf8(obs_source_get_name(source)));
+        if (name.isEmpty() || obs_source_removed(source))
             return;
+        obs_source_set_name(source, name.toUtf8().constData());
+        obs_frontend_save();
+    }
+
+    void duplicate_scene(obs_source_t *source)
+    {
+        const auto original_name = QString::fromUtf8(obs_source_get_name(source));
+        QString suggestion;
+        for (int suffix = 2;; ++suffix) {
+            suggestion = QStringLiteral("%1 %2").arg(original_name).arg(suffix);
+            const OBSSourceAutoRelease existing =
+                obs_get_source_by_name(suggestion.toUtf8().constData());
+            if (!existing)
+                break;
         }
-        const Source source(obs_get_source_by_name(old_name.toUtf8().constData()), obs_source_release);
-        if (source) {
-            obs_source_set_name(source.get(), name.toUtf8().constData());
+        const auto title = QString::fromUtf8(obs_frontend_get_locale_string("Duplicate"));
+        const auto name = scene_name(title, suggestion);
+        if (name.isEmpty() || obs_source_removed(source))
+            return;
+        const OBSSceneAutoRelease duplicate =
+            obs_scene_duplicate(obs_scene_from_source(source), name.toUtf8().constData(),
+                                OBS_SCENE_DUP_REFS);
+        if (duplicate)
             obs_frontend_save();
+    }
+
+    bool can_delete_scene(obs_source_t *source) const
+    {
+        const OBSSourceAutoRelease program = obs_frontend_get_current_scene();
+        const OBSSourceAutoRelease preview = obs_frontend_get_current_preview_scene();
+        return view && view->count() > 1 && program && program.Get() != source &&
+               preview.Get() != source && !obs_source_removed(source);
+    }
+
+    void delete_scene(obs_source_t *source)
+    {
+        const auto title = QString::fromUtf8(obs_frontend_get_locale_string("ConfirmRemove.Title"));
+        const auto prompt = QString::fromUtf8(obs_frontend_get_locale_string("ConfirmRemove.Text"))
+                                .arg(QString::fromUtf8(obs_source_get_name(source)));
+        if (!can_delete_scene(source) ||
+            QMessageBox::question(view, title, prompt, QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes ||
+            !can_delete_scene(source))
+            return;
+        obs_source_remove(source);
+        obs_enum_scenes([](void *, obs_source_t *scene) {
+            if (auto *items = obs_scene_from_source(scene))
+                obs_scene_prune_sources(items);
+            return true;
+        }, nullptr);
+        obs_frontend_save();
+    }
+
+    void inactive_scene_menu(const QModelIndex &index, const QPoint &position)
+    {
+        const auto name = index.data().toString().toUtf8();
+        const OBSSourceAutoRelease source = obs_get_source_by_name(name.constData());
+        if (!source || !obs_scene_from_source(source))
+            return;
+
+        QMenu menu(view);
+        auto *duplicate = menu.addAction(obs_frontend_get_locale_string("Duplicate"));
+        auto *copy = menu.addAction(obs_frontend_get_locale_string("Copy.Filters"));
+        auto *paste = menu.addAction(obs_frontend_get_locale_string("Paste.Filters"));
+        const OBSSourceAutoRelease copied = obs_weak_source_get_source(copied_filter_source);
+        copy->setEnabled(obs_source_filter_count(source) > 0);
+        paste->setEnabled(copied && copied.Get() != source.Get() && !obs_source_removed(copied) &&
+                          obs_source_filter_count(copied) > 0);
+        menu.addSeparator();
+        auto *rename = menu.addAction(obs_frontend_get_locale_string("Rename"));
+        auto *remove = menu.addAction(obs_frontend_get_locale_string("Remove"));
+        remove->setEnabled(can_delete_scene(source));
+        menu.addSeparator();
+        auto *projector = menu.addMenu(obs_frontend_get_locale_string("Projector.Open.Scene"));
+        const auto screens = QApplication::screens();
+        for (qsizetype i = 0; i < screens.size(); ++i) {
+            auto *screen = screens.at(i);
+            const auto size = screen->geometry().size();
+            const auto label = QStringLiteral("%1: %2 (%3 × %4)")
+                                   .arg(i + 1)
+                                   .arg(screen->name())
+                                   .arg(size.width())
+                                   .arg(size.height());
+            auto *action = projector->addAction(label);
+            const QPointer<QScreen> monitor(screen);
+            connect(action, &QAction::triggered, &menu, [&source, monitor] {
+                const auto display = QApplication::screens().indexOf(monitor.data());
+                if (display >= 0 && !obs_source_removed(source))
+                    obs_frontend_open_projector("Scene", static_cast<int>(display), nullptr,
+                                                obs_source_get_name(source));
+            });
         }
+        if (!screens.isEmpty())
+            projector->addSeparator();
+        auto *window = projector->addAction(obs_frontend_get_locale_string("Projector.Window"));
+        auto *screenshot = menu.addAction(obs_frontend_get_locale_string("Screenshot.Scene"));
+        auto *filters = menu.addAction(obs_frontend_get_locale_string("Filters"));
+        menu.addSeparator();
+        auto *multiview = menu.addAction(obs_frontend_get_locale_string("ShowInMultiview"));
+        const OBSDataAutoRelease settings = obs_source_get_private_settings(source);
+        obs_data_set_default_bool(settings, "show_in_multiview", true);
+        multiview->setCheckable(true);
+        multiview->setChecked(obs_data_get_bool(settings, "show_in_multiview"));
+
+        const auto *action = menu.exec(position);
+        if (obs_source_removed(source))
+            return;
+        if (action == duplicate)
+            duplicate_scene(source);
+        else if (action == copy)
+            copied_filter_source = OBSGetWeakRef(source);
+        else if (action == paste && !obs_source_removed(copied)) {
+            obs_source_copy_filters(source, copied);
+            obs_frontend_save();
+        } else if (action == rename)
+            rename_scene(source);
+        else if (action == remove)
+            delete_scene(source);
+        else if (action == screenshot)
+            obs_frontend_take_source_screenshot(source);
+        else if (action == filters)
+            obs_frontend_open_source_filters(source);
+        else if (action == multiview) {
+            obs_data_set_bool(settings, "show_in_multiview", multiview->isChecked());
+            // OBS refreshes its open multiview projectors when this signal is emitted.
+            if (view)
+                QMetaObject::invokeMethod(view, "scenesReordered", Qt::DirectConnection);
+            obs_frontend_save();
+        } else if (action == window)
+            obs_frontend_open_projector("Scene", -1, nullptr, obs_source_get_name(source));
     }
 
     void update_grid()
@@ -326,11 +467,23 @@ private:
                 (type == QEvent::LayoutRequest && section_grid && view->gridSize().isValid()))
                 layout_timer.start();
         }
+        if (object == view->viewport() &&
+            (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonRelease ||
+             type == QEvent::MouseButtonDblClick) &&
+            static_cast<QMouseEvent *>(event)->button() == Qt::RightButton) {
+            // Qt changes the current item on mouse press, before the context menu event.
+            return true;
+        }
         if (object == view->viewport() && type == QEvent::ContextMenu) {
             auto *context = static_cast<QContextMenuEvent *>(event);
             const auto index = view->indexAt(context->pos());
             if (parse_separator(index.data().toString()).active) {
                 separator_menu(index, context->globalPos());
+                return true;
+            }
+            if (context->reason() == QContextMenuEvent::Mouse && index.isValid() &&
+                index != view->currentIndex()) {
+                inactive_scene_menu(index, context->globalPos());
                 return true;
             }
         }
@@ -368,6 +521,7 @@ private:
     }
 
     QTimer layout_timer;
+    OBSWeakSource copied_filter_source;
     QTimer scroll_timer;
     QSize cell_size;
     int grid_width = 0;

@@ -49,5 +49,24 @@ Utils disparaît du gestionnaire après retrait du paquet et redémarrage.
 8. Enregistrer et recharger la collection, vérifier la structure, les
    séparateurs et le chargement du module. Fermer OBS et vérifier le journal
    de fermeture. Répéter avec le paquet de chaque plateforme candidate.
+9. Activer A, puis faire un clic droit sur B. Fermer le menu avec Échap et
+   vérifier que A reste sélectionnée et affichée. Rouvrir le menu de B,
+   vérifier que les filtres visent B, puis ouvrir son projecteur en fenêtre
+   et en plein écran. Vérifier que le projecteur montre B et que la sortie
+   reste sur A. Répéter en liste, en grille et en mode Studio avec des scènes
+   distinctes en Programme et en Prévisualisation. Vérifier le menu natif
+   de la scène sélectionnée, le menu d'un séparateur et le changement de
+   scène par clic gauche.
+10. Dans le menu de B, dupliquer la scène, renommer la copie et enregistrer
+    une capture de B. Copier les filtres de B, les coller sur sa copie et
+    vérifier les réglages sur la copie. Annuler la demande de suppression,
+    puis confirmer la suppression de la copie. Vérifier que ces commandes
+    ciblent la scène cliquée et que A reste sélectionnée. En mode Studio,
+    vérifier que le menu de la scène Programme désactive sa suppression
+    quand une autre scène est sélectionnée en Prévisualisation.
+11. Ouvrir un multiview, puis décocher et recocher « Afficher dans le
+    multiview » pour une scène non sélectionnée. Vérifier la mise à jour
+    immédiate du multiview, la persistance du réglage après rechargement
+    de la collection et l'absence de transition.
 
 Ces essais sont une procédure manuelle. CTest vérifie les noms de séparateurs, les règles de sélection et l'ordre des cibles indépendamment de l'interface OBS.

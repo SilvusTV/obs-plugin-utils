@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.1.2
+
+- Dans le dock Scènes, le clic droit sur une scène non sélectionnée ouvre son menu sans modifier la scène sélectionnée ni lancer de transition.
+- Ce menu permet de dupliquer, renommer ou supprimer la scène, de copier et coller ses filtres, d’ouvrir ses filtres ou son projecteur et d’enregistrer une capture.
+- La case « Afficher dans le multiview » actualise les multiviews ouverts et enregistre le choix dans la collection.
+
 ## 1.1.1
 
 - ZIP simplifiés avec le plugin, une notice d'installation et la licence.

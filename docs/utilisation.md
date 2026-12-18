@@ -32,6 +32,17 @@ scènes suivantes reprennent sur une nouvelle rangée. Dans les deux modes,
 cliquer sur un séparateur ne change pas la scène active. Utilisez son menu
 contextuel pour le renommer ou le déplacer vers le haut ou vers le bas.
 
+Faites un clic droit sur une autre scène dans le dock Scènes pour la
+dupliquer, la renommer, la supprimer, enregistrer une capture ou ouvrir
+ses filtres. Vous pouvez aussi afficher son projecteur en fenêtre ou sur
+un écran. Pour transférer des filtres, utilisez Copier les filtres puis
+Coller les filtres dans ce même menu. La suppression demande confirmation
+et reste indisponible pour la scène Programme en mode Studio. Utilisez
+le menu natif de la scène sélectionnée pour disposer de l'historique OBS.
+Le clic droit conserve les scènes Programme et Prévisualisation.
+La case « Afficher dans le multiview » contrôle la présence de la scène
+cliquée dans les multiviews ouverts et enregistre ce choix dans la collection.
+
 ## Installer, mettre à jour ou retirer
 
 Fermez OBS avant de copier ou retirer des fichiers. Vérifiez le SHA-256 de
