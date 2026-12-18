@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.2.0
+
+- Le menu de clic droit sans transition et ses commandes, dont « Afficher dans le multiview », passent en version mineure. Le contenu fonctionnel est identique à la version 1.1.2.
+
 ## 1.1.2
 
 - Dans le dock Scènes, le clic droit sur une scène non sélectionnée ouvre son menu sans modifier la scène sélectionnée ni lancer de transition.
